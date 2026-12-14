@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-surface-200;
+  }
+  
+  body {
+    @apply bg-surface-50 text-surface-900 font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  ::selection {
+    @apply bg-primary-200 text-primary-900;
+  }
+
+  ::-webkit-scrollbar {
+    @apply w-2 h-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-surface-300 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-surface-400;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800;
+  }
+
+  .btn-secondary {
+    @apply btn bg-white text-primary-600 border border-primary-600 hover:bg-primary-50 active:bg-primary-100;
+  }
+
+  .btn-ghost {
+    @apply btn bg-transparent text-surface-700 hover:bg-surface-100 active:bg-surface-200;
+  }
+
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700 active:bg-red-800;
+  }
+
+  .input {
+    @apply w-full px-4 py-2.5 rounded-lg border border-surface-300 bg-white text-surface-900 placeholder-surface-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;
+  }
+
+  .input-error {
+    @apply border-red-500 focus:ring-red-500;
+  }
+
+  .label {
+    @apply block text-sm font-medium text-surface-700 mb-1.5;
+  }
+
+  .card {
+    @apply bg-white rounded-xl border border-surface-200 shadow-sm;
+  }
+
+  .card-hover {
+    @apply card transition-shadow hover:shadow-md;
+  }
+
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .badge-primary {
+    @apply badge bg-primary-100 text-primary-800;
+  }
+
+  .badge-success {
+    @apply badge bg-green-100 text-green-800;
+  }
+
+  .badge-warning {
+    @apply badge bg-yellow-100 text-yellow-800;
+  }
+
+  .badge-danger {
+    @apply badge bg-red-100 text-red-800;
+  }
+
+  .scrollbar-thin {
+    @apply scrollbar-thin scrollbar-track-transparent scrollbar-thumb-surface-300;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .animate-in {
+    animation: fadeIn 0.2s ease-out, slideUp 0.3s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+/* Prose styles for narration */
+.prose-narration {
+  @apply prose prose-surface max-w-none text-surface-800 leading-relaxed;
+}
+
+.prose-narration p {
+  @apply mb-4 text-lg;
+}
+
+.prose-narration p:last-child {
+  @apply mb-0;
+}
+
+/* Dialogue styles */
+.dialogue-line {
+  @apply mb-3;
+}
+
+.dialogue-speaker {
+  @apply font-semibold text-primary-700;
+}
+
+.dialogue-text {
+  @apply ml-2 text-surface-800;
+}
+
+/* Choice buttons */
+.choice-button {
+  @apply w-full px-4 py-3 rounded-lg border-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2;
+}
+
+.choice-button:hover {
+  @apply bg-surface-50;
+}
+
+.choice-button:focus-visible {
+  @apply ring-2 ring-primary-500 ring-offset-2;
+}
+
+.choice-action {
+  @apply choice-button border-primary-300 hover:border-primary-400 hover:bg-primary-50;
+}
+
+.choice-dialogue {
+  @apply choice-button border-pink-300 hover:border-pink-400 hover:bg-pink-50;
+}
+
+.choice-investigation {
+  @apply choice-button border-amber-300 hover:border-amber-400 hover:bg-amber-50;
+}
+
+.choice-movement {
+  @apply choice-button border-green-300 hover:border-green-400 hover:bg-green-50;
+}
+
+.choice-internal {
+  @apply choice-button border-purple-300 hover:border-purple-400 hover:bg-purple-50;
+}

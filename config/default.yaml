@@ -1,0 +1,59 @@
+# StoryWriter Default Configuration
+# Copy to user.yaml and modify as needed
+
+app:
+  data_dir: "~/.storywriter"
+  log_level: "INFO"
+  auto_save_interval: 30
+  max_context_tokens: 8192
+
+llm:
+  default_backend: "openrouter"
+  backends:
+    ollama:
+      base_url: "http://localhost:11434/v1"
+      api_key: ""
+      timeout: 120
+      default_model: "llama3.1:8b"
+    lm_studio:
+      base_url: "http://localhost:1234/v1"
+      api_key: "lm-studio"
+      timeout: 120
+      default_model: ""
+    openrouter:
+      base_url: "https://openrouter.ai/api/v1"
+      api_key: "samle.key" #Sample key here, will not work.
+      default_model: "google/gemma-4-31b-it:free"
+      timeout: 200
+    custom:
+      base_url: ""
+      api_key: ""
+      timeout: 120
+      default_model: ""
+
+image:
+  default_provider: "comfyui"
+  providers:
+    automatic1111:
+      base_url: "http://localhost:7860"
+      default_model: "sd_xl_base_1.0"
+      timeout: 300
+    comfyui:
+      base_url: "http://localhost:8188"
+      workflow_file: "workflows/txt2img.json"
+      timeout: 300
+    local_sd:
+      model_path: "~/.storywriter/models/sdxl"
+      device: "cuda"
+      timeout: 300
+
+wizard:
+  default_genre: "fantasy"
+  llm_model_for_wizard: "llama3.1:8b"
+
+memory:
+  vector_store: "chromadb"
+  chromadb_path: "~/.storywriter/chromadb"
+  embedding_model: "nomic-embed-text"
+  max_memories_per_recall: 10
+  importance_threshold: 0.3

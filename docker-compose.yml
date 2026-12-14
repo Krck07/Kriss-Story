@@ -1,0 +1,109 @@
+# StoryWriter - Docker Compose for Full Stack
+# Usage: docker-compose up -d
+# Note: Some services require manual setup (see comments)
+
+services:
+  # ==========================================
+  # BACKEND API (FastAPI)
+  # ==========================================
+  storywriter-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config
+      - storywriter_data:/root/.storywriter
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  # ==========================================
+  # LLM: Ollama (Official image)
+  # ==========================================
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+    # For AMD GPU (DirectML/ROCm), remove deploy section and use:
+    # environment:
+    #   - OLLAMA_NUM_GPU_LAYERS=999
+    #   - HIP_VISIBLE_DEVICES=0
+
+  # ==========================================
+  # IMAGE: Automatic1111 (Docker Hub mirror)
+  # ==========================================
+  # Note: Official GHCR image requires auth. Use community mirror or build locally.
+  # automatic1111:
+  #   image: ghcr.io/automatic1111/stable-diffusion-webui:latest  # Requires GHCR login
+  #   Alternative - build locally:
+  #   build:
+  #     context: https://github.com/AUTOMATIC1111/stable-diffusion-webui.git
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "7860:7860"
+  #   volumes:
+  #     - sd_models:/root/stable-diffusion-webui/models
+  #   environment:
+  #     - COMMANDLINE_ARGS=--api --listen --port 7860 --precision full --no-half
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   restart: unless-stopped
+
+  # ==========================================
+  # IMAGE: ComfyUI (Community maintained)
+  # ==========================================
+  # Note: No official comfyanonymous/comfyui image on Docker Hub.
+  # Use the Automatic1111 approach or run ComfyUI natively (recommended for AMD).
+  # comfyui:
+  #   build:
+  #     context: https://github.com/comfyanonymous/ComfyUI.git
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "8188:8188"
+  #   volumes:
+  #     - comfyui_data:/comfyui
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   restart: unless-stopped
+
+  # ==========================================
+  # WEB UI (Optional - served by backend)
+  # ==========================================
+  # web:
+  #   build:
+  #     context: ./web
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "5173:5173"
+  #   depends_on:
+  #     - storywriter-api
+
+volumes:
+  storywriter_data:
+  ollama_data:
+  # sd_models:
+  # comfyui_data:
