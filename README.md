@@ -65,21 +65,21 @@ docker-compose up -d
 #### Backend
 
 ```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
-pip install -r requirements.txt
-cp ../config/default.yaml ../config/user.yaml
+# Run from project root
+python -m venv backend/venv
+source backend/venv/bin/activate  # or backend\venv\Scripts\activate on Windows
+pip install -r backend/requirements.txt
+cp config/default.yaml config/user.yaml
 # Edit user.yaml with your backend URLs
-python main.py
+python -m backend.main
 ```
 
 #### Desktop App
 
 ```bash
-cd desktop
-pip install -r requirements.txt
-python main.py
+# Run from project root using backend venv
+pip install -r desktop/requirements.txt
+python -m desktop.main
 ```
 
 #### Web App

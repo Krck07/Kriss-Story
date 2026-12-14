@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="STORYWRITER_",
         env_nested_delimiter="__",
-        extra="ignore"
+        extra="ignore",
+        env_file=".env",
+        env_file_encoding="utf-8",
     )
 
     app: AppConfig = Field(default_factory=AppConfig)
@@ -86,8 +88,8 @@ def expand_path(path: str) -> Path:
 @lru_cache
 def get_settings() -> Settings:
     """Load settings from YAML files with environment variable overrides."""
-    # Default config path
-    config_dir = Path(__file__).parent.parent.parent / "config"
+    # Default config path - anchored to project root (backend/../config)
+    config_dir = Path(__file__).resolve().parent.parent / "config"
     default_path = config_dir / "default.yaml"
     user_path = config_dir / "user.yaml"
 

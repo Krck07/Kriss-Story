@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
-from backend.models.story import StoryMetadata, StoryProject, Turn
+from backend.models.story import Scene, StoryMetadata, StoryProject, Turn
 from backend.models.wizard import WizardState, WizardStep, WIZARD_STEPS, DEFAULT_GENRES
 from backend.services.state_service import get_state_service
 

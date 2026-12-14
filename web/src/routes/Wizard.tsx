@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Check, Sparkles, Globe, User, Target, Settings, Loader2 } from 'lucide-react'
 import { Card, CardContent } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
-import { Input, Textarea } from '../components/ui/Input'
+import { Input, Textarea, Select, type SelectOption } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { clsx } from 'clsx'
 
@@ -188,9 +188,8 @@ function Step1({ data, onChange }: any) {
         rows={4}
       />
 
-      <Input
+      <Select
         label="Target Length"
-        type="select"
         value={data.targetLength}
         onChange={(e) => onChange('targetLength', e.target.value)}
         options={[
@@ -209,8 +208,8 @@ function Step2({ data, onChange }: any) {
       <Input label="World Name" value={data.name} onChange={(e) => onChange({ ...data, name: e.target.value })} placeholder="Enter world name..." />
       <Textarea label="Cosmology / Origin" value={data.cosmology} onChange={(e) => onChange({ ...data, cosmology: e.target.value })} placeholder="How did the world come to be?" rows={3} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Input label="Magic System" type="select" value={data.magicSystem} onChange={(e) => onChange({ ...data, magicSystem: e.target.value })} options={['hard', 'soft', 'none', 'tech'].map(v => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))} />
-        <Input label="Technology Level" type="select" value={data.techLevel} onChange={(e) => onChange({ ...data, techLevel: e.target.value })} options={['stone_age', 'medieval', 'renaissance', 'industrial', 'modern', 'sci_fi'].map(v => ({ value: v, label: v.replace('_', ' ') }))} />
+        <Select label="Magic System" value={data.magicSystem} onChange={(e) => onChange({ ...data, magicSystem: e.target.value })} options={['hard', 'soft', 'none', 'tech'].map(v => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))} />
+        <Select label="Technology Level" value={data.techLevel} onChange={(e) => onChange({ ...data, techLevel: e.target.value })} options={['stone_age', 'medieval', 'renaissance', 'industrial', 'modern', 'sci_fi'].map(v => ({ value: v, label: v.replace('_', ' ') }))} />
       </div>
       <div>
         <label className="label flex justify-between">Key Factions</label>
@@ -276,13 +275,13 @@ function Step4({ data, onChange }: any) {
 function Step5({ data, onChange }: any) {
   return (
     <div className="space-y-6">
-      <Input label="Prose Style" type="select" value={data.prose} onChange={(e) => onChange({ ...data, prose: e.target.value })} options={proseStyles.map(v => ({ value: v, label: v }))} />
-      <Input label="Dialogue Style" type="select" value={data.dialogue} onChange={(e) => onChange({ ...data, dialogue: e.target.value })} options={dialogueStyles.map(v => ({ value: v, label: v }))} />
-      <Input label="Pacing" type="select" value={data.pacing} onChange={(e) => onChange({ ...data, pacing: e.target.value })} options={pacingOptions.map(v => ({ value: v, label: v }))} />
+      <Select label="Prose Style" value={data.prose} onChange={(e) => onChange({ ...data, prose: e.target.value })} options={proseStyles.map(v => ({ value: v, label: v }))} />
+      <Select label="Dialogue Style" value={data.dialogue} onChange={(e) => onChange({ ...data, dialogue: e.target.value })} options={dialogueStyles.map(v => ({ value: v, label: v }))} />
+      <Select label="Pacing" value={data.pacing} onChange={(e) => onChange({ ...data, pacing: e.target.value })} options={pacingOptions.map(v => ({ value: v, label: v }))} />
       <div className="grid gap-4 md:grid-cols-3">
-        <Input label="Violence" type="select" value={data.boundaries.violence} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, violence: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
-        <Input label="Romance" type="select" value={data.boundaries.romance} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, romance: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
-        <Input label="Horror" type="select" value={data.boundaries.horror} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, horror: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
+        <Select label="Violence" value={data.boundaries.violence} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, violence: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
+        <Select label="Romance" value={data.boundaries.romance} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, romance: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
+        <Select label="Horror" value={data.boundaries.horror} onChange={(e) => onChange({ ...data, boundaries: { ...data.boundaries, horror: e.target.value } })} options={boundaryLevels.map(v => ({ value: v, label: v }))} />
       </div>
       <Textarea label="Custom Instructions" value={data.custom} onChange={(e) => onChange({ ...data, custom: e.target.value })} placeholder="Any special instructions for the narrator..." rows={3} />
     </div>

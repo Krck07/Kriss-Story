@@ -99,7 +99,19 @@
   }
 
   .scrollbar-thin {
-    @apply scrollbar-thin scrollbar-track-transparent scrollbar-thumb-surface-300;
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.surface.300') transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: theme('colors.surface.300');
+    border-radius: 3px;
   }
 }
 
@@ -125,7 +137,10 @@
 
 /* Prose styles for narration */
 .prose-narration {
-  @apply prose prose-surface max-w-none text-surface-800 leading-relaxed;
+  @apply max-w-none text-surface-800 leading-relaxed;
+  /* Basic prose styles */
+  font-size: 1.125rem;
+  line-height: 1.75;
 }
 
 .prose-narration p {
@@ -135,6 +150,24 @@
 .prose-narration p:last-child {
   @apply mb-0;
 }
+
+.prose-narration h1, .prose-narration h2, .prose-narration h3 {
+  @apply font-semibold text-surface-900 mt-6 mb-3;
+}
+
+.prose-narration h1 { @apply text-2xl; }
+.prose-narration h2 { @apply text-xl; }
+.prose-narration h3 { @apply text-lg; }
+
+.prose-narration strong { @apply font-semibold; }
+.prose-narration em { @apply italic; }
+.prose-narration blockquote { @apply border-l-4 border-primary-500 pl-4 italic text-surface-600 my-4; }
+.prose-narration ul, .prose-narration ol { @apply my-4 pl-6; }
+.prose-narration ul { @apply list-disc; }
+.prose-narration ol { @apply list-decimal; }
+.prose-narration code { @apply bg-surface-100 px-1.5 py-0.5 rounded text-sm font-mono; }
+.prose-narration pre { @apply bg-surface-900 text-surface-100 p-4 rounded-lg overflow-x-auto my-4; }
+.prose-narration pre code { @apply bg-transparent p-0 text-sm; }
 
 /* Dialogue styles */
 .dialogue-line {

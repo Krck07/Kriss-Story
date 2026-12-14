@@ -12,7 +12,8 @@ from backend.services.llm_service import get_llm_service
 from backend.services.state_service import get_state_service
 from backend.services.context_assembler import get_context_assembler
 from backend.services.image_service import get_image_service
-from backend.models.story import LLMResponse, Scene, ChatMessage
+from backend.models.story import LLMResponse, Scene
+from backend.models.chat import ChatMessage
 from backend.models.wizard import SystemPromptConfig
 from backend.models.story import ProseStyle, DialogueStyle, Pacing
 from backend.models.wizard import ContentBoundariesConfig
@@ -63,6 +64,22 @@ async def websocket_endpoint(
     session_id: str = Query(...),
 ):
     """WebSocket endpoint for streaming turns."""
+    state_service = get_state_service()
+    
+    # Verify session belongs to story
+    session = state_service.sqlite.get_session(session_id, str(story_id))
+    if not session:
+        await websocket.close(code=4004, reason="Session not found for this story")
+        return
+    
+    # Validate Origin header for CSRF protection
+    origin = websocket.headers.get("origin")
+    allowed_origins = ["http://localhost:5173", "http://localhost:3000", "tauri://localhost"]
+    if origin and origin not in allowed_origins:
+        logger.warning(f"Rejected WebSocket connection from unauthorized origin: {origin}")
+        await websocket.close(code=4003, reason="Origin not allowed")
+        return
+    
     await manager.connect(session_id, websocket)
 
     try:
@@ -170,28 +187,27 @@ async def handle_turn_stream(
             except Exception as e:
                 logger.error(f"Image generation failed: {e}")
 
+        # Save turn (atomically allocates turn number)
+        _, turn_number = state_service.sqlite.save_turn(
+            session_id, player_input,
+            llm_response.model_dump(mode="json"), images_generated
+        )
+
         # Store in memory
-        turn_number = len(state_service.sqlite.get_turns(session_id)) + 1
         state_service.store_turn_memory(
             story_id=str(story_id),
             session_id=session_id,
             turn_number=turn_number,
             player_input=player_input,
-            llm_response=llm_response.model_dump(),
+            llm_response=llm_response.model_dump(mode="json"),
             scene=scene,
-        )
-
-        # Save turn
-        state_service.sqlite.save_turn(
-            session_id, turn_number, player_input,
-            llm_response.model_dump(), images_generated
         )
 
         # Send completion
         await websocket.send_json({
             "type": "turn_complete",
             "turn_number": turn_number,
-            "llm_response": llm_response.model_dump(),
+            "llm_response": llm_response.model_dump(mode="json"),
             "images_generated": images_generated,
         })
 

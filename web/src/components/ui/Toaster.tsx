@@ -63,7 +63,7 @@ function ToastList({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: str
           )}
           role="alert"
         >
-          <icons[toast.type] className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          {(() => { const Icon = icons[toast.type]; return Icon ? <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" /> : null; })()}
           <p className="flex-1 text-sm">{toast.message}</p>
           <button
             onClick={() => onDismiss(toast.id)}

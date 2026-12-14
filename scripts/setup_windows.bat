@@ -5,10 +5,10 @@ REM Run as Administrator for best results
 setlocal enabledelayedexpansion
 
 set PROJECT_ROOT=%~dp0..
-set BACKEND_DIR=%PROJECT_ROOT%backend
-set DESKTOP_DIR=%PROJECT_ROOT%desktop
-set WEB_DIR=%PROJECT_ROOT%web
-set CONFIG_DIR=%PROJECT_ROOT%config
+set BACKEND_DIR=%PROJECT_ROOT%\backend
+set DESKTOP_DIR=%PROJECT_ROOT%\desktop
+set WEB_DIR=%PROJECT_ROOT%\web
+set CONFIG_DIR=%PROJECT_ROOT%\config
 
 echo ========================================
 echo    StoryWriter Windows Setup (Batch)

@@ -3,7 +3,7 @@ import { ChevronLeft, Save, CheckCircle, AlertCircle, Loader2, TestTube } from '
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
-import { Input } from '../components/ui/Input'
+import { Input, Select } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { clsx } from 'clsx'
 
@@ -283,9 +283,8 @@ function ImageSettings({ providers, forms, setForms, health }: any) {
                     onChange={(e) => setForms((f: any) => ({ ...f, [provider.name]: { ...f[provider.name], modelPath: e.target.value } }))}
                     placeholder="~/.storywriter/models/sdxl"
                   />
-                  <Input
+                  <Select
                     label="Device"
-                    type="select"
                     value={forms[provider.name]?.device || 'cuda'}
                     onChange={(e) => setForms((f: any) => ({ ...f, [provider.name]: { ...f[provider.name], device: e.target.value } }))}
                     options={['cuda', 'mps', 'cpu'].map(v => ({ value: v, label: v.toUpperCase() }))}
@@ -362,9 +361,8 @@ function AppSettings({ settings, setSettings }: any) {
           <CardTitle>Logging</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Input
+          <Select
             label="Log Level"
-            type="select"
             value={settings.logLevel}
             onChange={(e) => setSettings((s: any) => ({ ...s, logLevel: e.target.value }))}
             options={['DEBUG', 'INFO', 'WARNING', 'ERROR'].map(v => ({ value: v, label: v }))}

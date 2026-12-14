@@ -34,6 +34,7 @@ class SQLiteStore:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS entities (
                     id TEXT PRIMARY KEY,
+                    story_id TEXT NOT NULL,
                     type TEXT NOT NULL,
                     name TEXT NOT NULL,
                     aliases TEXT DEFAULT '[]',
@@ -45,6 +46,7 @@ class SQLiteStore:
 
                 CREATE TABLE IF NOT EXISTS relationships (
                     id TEXT PRIMARY KEY,
+                    story_id TEXT NOT NULL,
                     source_id TEXT NOT NULL,
                     target_id TEXT NOT NULL,
                     type TEXT NOT NULL,
@@ -82,13 +84,16 @@ class SQLiteStore:
                     llm_response TEXT NOT NULL,
                     images_generated TEXT DEFAULT '[]',
                     timestamp TEXT NOT NULL,
-                    FOREIGN KEY (session_id) REFERENCES sessions(id)
+                    FOREIGN KEY (session_id) REFERENCES sessions(id),
+                    UNIQUE(session_id, turn_number)
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_entities_type ON entities(type);
                 CREATE INDEX IF NOT EXISTS idx_entities_name ON entities(name);
+                CREATE INDEX IF NOT EXISTS idx_entities_story ON entities(story_id);
                 CREATE INDEX IF NOT EXISTS idx_relationships_source ON relationships(source_id);
                 CREATE INDEX IF NOT EXISTS idx_relationships_target ON relationships(target_id);
+                CREATE INDEX IF NOT EXISTS idx_relationships_story ON relationships(story_id);
                 CREATE INDEX IF NOT EXISTS idx_turns_session ON turns(session_id);
             """)
 
@@ -96,6 +101,7 @@ class SQLiteStore:
     def _get_conn(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
         try:
             yield conn
             conn.commit()
@@ -106,25 +112,41 @@ class SQLiteStore:
             conn.close()
 
     # Entity operations
-    def create_entity(self, entity: WorldEntity) -> WorldEntity:
+    def create_entity(self, entity: WorldEntity, story_id: str = "") -> WorldEntity:
         with self._get_conn() as conn:
             conn.execute("""
-                INSERT INTO entities (id, type, name, aliases, properties, created_at, updated_at, source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO entities (id, story_id, type, name, aliases, properties, created_at, updated_at, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                str(entity.id), entity.type.value, entity.name,
+                str(entity.id), story_id, entity.type.value, entity.name,
                 json.dumps(entity.aliases), json.dumps(entity.properties),
                 entity.created_at.isoformat(), entity.updated_at.isoformat(),
                 entity.source
             ))
-            # Store relationships
+            # Store relationships using the same connection
             for rel in entity.relationships:
-                self.create_relationship(rel)
+                self._create_relationship_in_conn(conn, rel, story_id)
         return entity
 
-    def get_entity(self, entity_id: UUID) -> Optional[WorldEntity]:
+    def _create_relationship_in_conn(self, conn: sqlite3.Connection, rel: Relationship, story_id: str = "") -> Relationship:
+        """Create a relationship using an existing connection (for transaction atomicity)."""
+        rel_id = uuid4()
+        conn.execute("""
+            INSERT INTO relationships (id, story_id, source_id, target_id, type, properties, confidence, established_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            str(rel_id), story_id, str(rel.source_id), str(rel.target_id),
+            rel.type.value, json.dumps(rel.properties),
+            rel.confidence, rel.established_at.isoformat()
+        ))
+        return rel
+
+    def get_entity(self, entity_id: UUID, story_id: str = "") -> Optional[WorldEntity]:
         with self._get_conn() as conn:
-            row = conn.execute("SELECT * FROM entities WHERE id = ?", (str(entity_id),)).fetchone()
+            if story_id:
+                row = conn.execute("SELECT * FROM entities WHERE id = ? AND story_id = ?", (str(entity_id), story_id)).fetchone()
+            else:
+                row = conn.execute("SELECT * FROM entities WHERE id = ?", (str(entity_id),)).fetchone()
             if not row:
                 return None
             return self._row_to_entity(row)
@@ -142,30 +164,48 @@ class SQLiteStore:
             ))
         return entity
 
-    def delete_entity(self, entity_id: UUID) -> bool:
+    def delete_entity(self, entity_id: UUID, story_id: str = "") -> bool:
         with self._get_conn() as conn:
             # Delete relationships first
-            conn.execute("DELETE FROM relationships WHERE source_id = ? OR target_id = ?", (str(entity_id), str(entity_id)))
-            cursor = conn.execute("DELETE FROM entities WHERE id = ?", (str(entity_id),))
+            if story_id:
+                conn.execute("DELETE FROM relationships WHERE (source_id = ? OR target_id = ?) AND story_id = ?", (str(entity_id), str(entity_id), story_id))
+                cursor = conn.execute("DELETE FROM entities WHERE id = ? AND story_id = ?", (str(entity_id), story_id))
+            else:
+                conn.execute("DELETE FROM relationships WHERE source_id = ? OR target_id = ?", (str(entity_id), str(entity_id)))
+                cursor = conn.execute("DELETE FROM entities WHERE id = ?", (str(entity_id),))
             return cursor.rowcount > 0
 
-    def list_entities(self, entity_type: Optional[EntityType] = None, limit: int = 100) -> List[WorldEntity]:
+    def list_entities(self, entity_type: Optional[EntityType] = None, limit: int = 100, story_id: str = "") -> List[WorldEntity]:
         with self._get_conn() as conn:
-            if entity_type:
-                rows = conn.execute(
-                    "SELECT * FROM entities WHERE type = ? ORDER BY updated_at DESC LIMIT ?",
-                    (entity_type.value, limit)
-                ).fetchall()
+            if story_id:
+                if entity_type:
+                    rows = conn.execute(
+                        "SELECT * FROM entities WHERE type = ? AND story_id = ? ORDER BY updated_at DESC LIMIT ?",
+                        (entity_type.value, story_id, limit)
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM entities WHERE story_id = ? ORDER BY updated_at DESC LIMIT ?", (story_id, limit)
+                    ).fetchall()
             else:
-                rows = conn.execute(
-                    "SELECT * FROM entities ORDER BY updated_at DESC LIMIT ?", (limit,)
-                ).fetchall()
+                if entity_type:
+                    rows = conn.execute(
+                        "SELECT * FROM entities WHERE type = ? ORDER BY updated_at DESC LIMIT ?",
+                        (entity_type.value, limit)
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT * FROM entities ORDER BY updated_at DESC LIMIT ?", (limit,)
+                    ).fetchall()
             return [self._row_to_entity(row) for row in rows]
 
-    def search_entities(self, query: str, entity_type: Optional[EntityType] = None, limit: int = 20) -> List[WorldEntity]:
+    def search_entities(self, query: str, entity_type: Optional[EntityType] = None, limit: int = 20, story_id: str = "") -> List[WorldEntity]:
         with self._get_conn() as conn:
             sql = "SELECT * FROM entities WHERE (name LIKE ? OR aliases LIKE ?)"
             params = [f"%{query}%", f"%{query}%"]
+            if story_id:
+                sql += " AND story_id = ?"
+                params.append(story_id)
             if entity_type:
                 sql += " AND type = ?"
                 params.append(entity_type.value)
@@ -174,14 +214,21 @@ class SQLiteStore:
             rows = conn.execute(sql, params).fetchall()
             return [self._row_to_entity(row) for row in rows]
 
-    def get_entities_at_location(self, location_id: UUID) -> List[WorldEntity]:
+    def get_entities_at_location(self, location_id: UUID, story_id: str = "") -> List[WorldEntity]:
         """Get all entities located in a location."""
         with self._get_conn() as conn:
-            rows = conn.execute("""
-                SELECT e.* FROM entities e
-                JOIN relationships r ON e.id = r.target_id
-                WHERE r.source_id = ? AND r.type = ?
-            """, (str(location_id), RelationType.LOCATED_IN.value)).fetchall()
+            if story_id:
+                rows = conn.execute("""
+                    SELECT e.* FROM entities e
+                    JOIN relationships r ON e.id = r.source_id
+                    WHERE r.target_id = ? AND r.type = ? AND e.story_id = ? AND r.story_id = ?
+                """, (str(location_id), RelationType.LOCATED_IN.value, story_id, story_id)).fetchall()
+            else:
+                rows = conn.execute("""
+                    SELECT e.* FROM entities e
+                    JOIN relationships r ON e.id = r.source_id
+                    WHERE r.target_id = ? AND r.type = ?
+                """, (str(location_id), RelationType.LOCATED_IN.value)).fetchall()
             return [self._row_to_entity(row) for row in rows]
 
     def _row_to_entity(self, row: sqlite3.Row) -> WorldEntity:
@@ -196,35 +243,40 @@ class SQLiteStore:
             source=row["source"]
         )
         # Load relationships
+        story_id = row["story_id"] if "story_id" in row.keys() else ""
         with self._get_conn() as conn:
-            rel_rows = conn.execute(
-                "SELECT * FROM relationships WHERE source_id = ? OR target_id = ?",
-                (str(entity.id), str(entity.id))
-            ).fetchall()
+            if story_id:
+                rel_rows = conn.execute(
+                    "SELECT * FROM relationships WHERE (source_id = ? OR target_id = ?) AND story_id = ?",
+                    (str(entity.id), str(entity.id), story_id)
+                ).fetchall()
+            else:
+                rel_rows = conn.execute(
+                    "SELECT * FROM relationships WHERE source_id = ? OR target_id = ?",
+                    (str(entity.id), str(entity.id))
+                ).fetchall()
             for rel_row in rel_rows:
                 entity.relationships.append(self._row_to_relationship(rel_row))
         return entity
 
     # Relationship operations
-    def create_relationship(self, rel: Relationship) -> Relationship:
-        rel_id = uuid4()
+    def create_relationship(self, rel: Relationship, story_id: str = "") -> Relationship:
+        """Create a relationship in its own transaction."""
         with self._get_conn() as conn:
-            conn.execute("""
-                INSERT INTO relationships (id, source_id, target_id, type, properties, confidence, established_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                str(rel_id), str(rel.source_id), str(rel.target_id),
-                rel.type.value, json.dumps(rel.properties),
-                rel.confidence, rel.established_at.isoformat()
-            ))
-        return rel
+            return self._create_relationship_in_conn(conn, rel, story_id)
 
-    def get_relationships(self, entity_id: UUID) -> List[Relationship]:
+    def get_relationships(self, entity_id: UUID, story_id: str = "") -> List[Relationship]:
         with self._get_conn() as conn:
-            rows = conn.execute(
-                "SELECT * FROM relationships WHERE source_id = ? OR target_id = ?",
-                (str(entity_id), str(entity_id))
-            ).fetchall()
+            if story_id:
+                rows = conn.execute(
+                    "SELECT * FROM relationships WHERE (source_id = ? OR target_id = ?) AND story_id = ?",
+                    (str(entity_id), str(entity_id), story_id)
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM relationships WHERE source_id = ? OR target_id = ?",
+                    (str(entity_id), str(entity_id))
+                ).fetchall()
             return [self._row_to_relationship(row) for row in rows]
 
     def _row_to_relationship(self, row: sqlite3.Row) -> Relationship:
@@ -278,22 +330,48 @@ class SQLiteStore:
             """, (session_id, story_id, datetime.utcnow().isoformat()))
         return session_id
 
-    def save_turn(self, session_id: str, turn_number: int, player_input: str, llm_response: Dict, images: List[str]) -> str:
+    def get_session(self, session_id: str, story_id: str = "") -> Optional[Dict]:
+        """Get session by ID, optionally verifying story ownership."""
+        with self._get_conn() as conn:
+            if story_id:
+                row = conn.execute("SELECT * FROM sessions WHERE id = ? AND story_id = ?", (session_id, story_id)).fetchone()
+            else:
+                row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+            if not row:
+                return None
+            return dict(row)
+
+    def save_turn(self, session_id: str, player_input: str, llm_response: Dict, images: List[str]) -> tuple[str, int]:
+        """Save a turn, atomically allocating the next turn number."""
         turn_id = str(uuid4())
         with self._get_conn() as conn:
+            # Atomically get and increment turn count
+            cursor = conn.execute("SELECT turn_count FROM sessions WHERE id = ?", (session_id,))
+            row = cursor.fetchone()
+            if not row:
+                raise ValueError(f"Session not found: {session_id}")
+            turn_number = row["turn_count"] + 1
+            
             conn.execute("""
                 INSERT INTO turns (id, session_id, turn_number, player_input, llm_response, images_generated, timestamp)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """, (turn_id, session_id, turn_number, player_input, json.dumps(llm_response), json.dumps(images), datetime.utcnow().isoformat()))
             conn.execute("UPDATE sessions SET turn_count = ? WHERE id = ?", (turn_number, session_id))
-        return turn_id
+        return turn_id, turn_number
 
     def get_turns(self, session_id: str, limit: int = 50) -> List[Dict]:
         with self._get_conn() as conn:
             rows = conn.execute("""
                 SELECT * FROM turns WHERE session_id = ? ORDER BY turn_number DESC LIMIT ?
             """, (session_id, limit)).fetchall()
-            return [dict(row) for row in rows]
+            turns = []
+            for row in rows:
+                turn = dict(row)
+                # Parse JSON fields
+                turn["llm_response"] = json.loads(turn["llm_response"])
+                turn["images_generated"] = json.loads(turn["images_generated"])
+                turns.append(turn)
+            return turns
 
 
 class VectorStore:
@@ -386,11 +464,13 @@ class VectorStore:
     def get_recent(self, story_id: str, n: int = 10) -> List[NarrativeMemory]:
         """Get most recent memories (by timestamp)."""
         collection = self._get_collection(story_id)
+        # Fetch more than needed since ChromaDB doesn't guarantee order
+        # Use a reasonable multiplier to ensure we get the most recent n
+        fetch_limit = max(n * 3, 50)
         results = collection.get(
-            limit=n,
+            limit=fetch_limit,
             include=["documents", "metadatas"],
         )
-        # ChromaDB doesn't guarantee order, so we sort by timestamp
         memories = []
         if results["ids"]:
             for i, mem_id in enumerate(results["ids"]):
@@ -409,7 +489,7 @@ class VectorStore:
                         tags=json.loads(meta["tags"]),
                     )
                 ))
-        # Sort by timestamp descending
+        # Sort by timestamp descending and take top n
         memories.sort(key=lambda m: m.metadata.timestamp, reverse=True)
         return memories[:n]
 
@@ -456,24 +536,29 @@ class StateService:
         """Initialize world state from wizard."""
         created = []
         for entity in entities:
-            created.append(self.sqlite.create_entity(entity))
+            created.append(self.sqlite.create_entity(entity, story_id))
         return created
 
-    def apply_world_updates(self, story_id: str, updates: List[Dict]) -> List[WorldEntity]:
+    def apply_world_updates(self, story_id: str, updates: List) -> List[WorldEntity]:
         """Apply world updates from LLM response."""
         updated = []
         for update in updates:
-            utype = update.get("type")
-            data = update.get("data", {})
+            # Handle both Pydantic WorldUpdate models and plain dicts
+            if hasattr(update, 'type'):
+                utype = update.type
+                data = update.data if hasattr(update, 'data') else {}
+            else:
+                utype = update.get("type")
+                data = update.get("data", {})
 
             if utype == "entity_create":
                 entity = WorldEntity(**data)
-                self.sqlite.create_entity(entity)
+                self.sqlite.create_entity(entity, story_id)
                 updated.append(entity)
 
             elif utype == "entity_update":
                 entity_id = UUID(data.get("id"))
-                entity = self.sqlite.get_entity(entity_id)
+                entity = self.sqlite.get_entity(entity_id, story_id)
                 if entity:
                     for key, value in data.items():
                         if key != "id" and hasattr(entity, key):
@@ -481,9 +566,21 @@ class StateService:
                     self.sqlite.update_entity(entity)
                     updated.append(entity)
 
+            elif utype == "entity_delete":
+                entity_id = UUID(data.get("id"))
+                self.sqlite.delete_entity(entity_id, story_id)
+
             elif utype == "relationship_create":
                 rel = Relationship(**data)
-                self.sqlite.create_relationship(rel)
+                self.sqlite.create_relationship(rel, story_id)
+
+            elif utype == "relationship_update":
+                # Not yet implemented
+                pass
+
+            elif utype == "relationship_delete":
+                # Not yet implemented
+                pass
 
             elif utype == "fact_establish":
                 # Store as a concept entity
@@ -493,8 +590,12 @@ class StateService:
                     properties={"fact": data.get("fact"), "confidence": data.get("confidence", 1.0)},
                     source="ai_generated"
                 )
-                self.sqlite.create_entity(entity)
+                self.sqlite.create_entity(entity, story_id)
                 updated.append(entity)
+
+            elif utype == "fact_retract":
+                # Not yet implemented
+                pass
 
         return updated
 
@@ -593,12 +694,12 @@ class StateService:
 
         # 1. Get relevant entities for current scene
         if current_scene.location_id:
-            location_entities = self.sqlite.get_entities_at_location(current_scene.location_id)
+            location_entities = self.sqlite.get_entities_at_location(current_scene.location_id, story_id)
             context["relevant_entities"].extend(location_entities)
 
         # Add characters present
         for char_id in current_scene.characters_present:
-            entity = self.sqlite.get_entity(char_id)
+            entity = self.sqlite.get_entity(char_id, story_id)
             if entity:
                 context["relevant_entities"].append(entity)
 

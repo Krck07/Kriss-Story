@@ -8,10 +8,10 @@ app:
   max_context_tokens: 8192
 
 llm:
-  default_backend: "openrouter"
+  default_backend: "ollama"
   backends:
     ollama:
-      base_url: "http://localhost:11434/v1"
+      base_url: "http://localhost:11434"
       api_key: ""
       timeout: 120
       default_model: "llama3.1:8b"

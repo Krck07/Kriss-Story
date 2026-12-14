@@ -13,6 +13,7 @@ from uuid import uuid4
 import aiofiles
 import httpx
 from PIL import Image
+from pydantic import BaseModel
 
 from backend.config import get_settings, get_data_dir
 from backend.models.story import AspectRatio, ImagePrompt, ImageTrigger
@@ -333,9 +334,10 @@ class ImageService:
 
     def _get_aspect_dimensions(self, aspect: AspectRatio, base: int = 1024) -> tuple:
         """Get width/height for aspect ratio."""
+        # Base dimension (the shorter side for landscape/portrait, or both for square)
         ratios = {
             AspectRatio.LANDSCAPE: (16, 9),
-            AspectRatio.PORTRAIT: (2, 3),
+            AspectRatio.PORTRAIT: (9, 16),  # Inverted: height is longer
             AspectRatio.SQUARE: (1, 1),
             AspectRatio.MAP: (1, 1),
             AspectRatio.ULTRAWIDE: (21, 9),
@@ -344,8 +346,6 @@ class ImageService:
         # Scale to nearest multiple of 64
         width = round(base * w_ratio / h_ratio / 64) * 64
         height = base
-        if width > height:
-            width, height = height, width
         return width, height
 
     def _generate_filename(self, prompt: str, aspect: AspectRatio) -> str:
@@ -431,29 +431,49 @@ class ImageService:
 
     async def list_images(self, story_id: Optional[str] = None) -> List[Dict]:
         """List generated images with metadata."""
-        # TODO: Query database for metadata
+        # TODO: Query database for metadata and filter by story_id
         images = []
         for img_file in self.images_dir.glob("*.png"):
             if "_thumb" not in img_file.name:
                 stat = img_file.stat()
                 images.append({
                     "filename": img_file.name,
-                    "path": f"/images/{img_file.name}",
+                    "url": f"/images/{img_file.name}",
                     "size": stat.st_size,
                     "created": stat.st_mtime,
                 })
         return sorted(images, key=lambda x: x["created"], reverse=True)
 
+    def _validate_image_filename(self, filename: str) -> Path:
+        """Validate filename and return resolved path within images_dir."""
+        # Reject absolute paths and path traversal attempts
+        if Path(filename).is_absolute():
+            raise ValueError("Absolute paths not allowed")
+        if ".." in filename or "/" in filename or "\\" in filename:
+            raise ValueError("Path traversal not allowed")
+        # Only allow generated filename format (img_<hash>.png)
+        if not filename.startswith("img_") or not filename.endswith(".png"):
+            raise ValueError("Invalid image filename format")
+        
+        filepath = (self.images_dir / filename).resolve()
+        images_dir_resolved = self.images_dir.resolve()
+        
+        # Ensure the resolved path is within images_dir
+        if not str(filepath).startswith(str(images_dir_resolved)):
+            raise ValueError("Path escapes image directory")
+        
+        return filepath
+
     async def get_image(self, filename: str) -> Path:
         """Get image file path."""
-        filepath = self.images_dir / filename
+        filepath = self._validate_image_filename(filename)
         if not filepath.exists():
             raise FileNotFoundError(f"Image not found: {filename}")
         return filepath
 
     async def delete_image(self, filename: str) -> bool:
         """Delete an image and its thumbnail."""
-        filepath = self.images_dir / filename
+        filepath = self._validate_image_filename(filename)
         thumb_path = self.images_dir / f"{filepath.stem}_thumb{filepath.suffix}"
 
         deleted = False

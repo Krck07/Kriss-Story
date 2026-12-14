@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAppStore } from '../store/appStore'
-import { BookOpen, Plus, Sparkles, Settings, ChevronRight } from 'lucide-react'
+import { BookOpen, Plus, Sparkles, Settings, ChevronRight, Image } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 

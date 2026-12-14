@@ -138,7 +138,8 @@ export default function Gallery() {
                 <Button variant="secondary" onClick={() => setShowGenerate(false)}>Cancel</Button>
                 <Button onClick={handleGenerate} disabled={!prompt.trim()}>Generate</Button>
               </div>
-            </CardContent          </Card>
+            </CardContent>
+            </Card>
         </div>
       )}
 

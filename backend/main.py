@@ -104,9 +104,12 @@ app = create_app()
 
 if __name__ == "__main__":
     import uvicorn
+    import os
+    # Bind to localhost by default for security; override with HOST env var
+    host = os.getenv("HOST", "127.0.0.1")
     uvicorn.run(
         "backend.main:app",
-        host="0.0.0.0",
+        host=host,
         port=8000,
         reload=True,
         log_level="info"

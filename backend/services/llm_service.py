@@ -12,7 +12,8 @@ import httpx
 from pydantic import BaseModel
 
 from backend.config import get_settings
-from backend.models.story import LLMResponse, ChatMessage
+from backend.models.story import LLMResponse
+from backend.models.chat import ChatMessage
 
 logger = logging.getLogger(__name__)
 

@@ -14,7 +14,7 @@ cd "$WEB_DIR"
 # Install dependencies if needed
 if [ ! -d "node_modules" ]; then
     echo "Installing dependencies..."
-    npm ci
+    npm install
 fi
 
 # Run build

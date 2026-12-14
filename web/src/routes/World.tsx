@@ -121,7 +121,7 @@ export default function World() {
                   {Object.entries(groupedEntities).map(([type, entities]) => (
                     <div key={type} className="border-t border-surface-100 first:border-0">
                       <div className="px-4 py-2 bg-surface-50 font-medium text-sm text-surface-600 flex items-center gap-2">
-                        <typeIcons[type]?.className="w-4 h-4" />
+                        {(() => { const Icon = typeIcons[type]; return Icon ? <Icon className="w-4 h-4" /> : null; })()}
                         {type} ({entities.length})
                       </div>
                       {entities.map((entity) => (
@@ -133,7 +133,7 @@ export default function World() {
                             selectedEntity?.id === entity.id && 'bg-primary-50 border-l-2 border-primary-500'
                           )}
                         >
-                          <typeIcons[type.charAt(0).toUpperCase() + type.slice(1)]?.className="w-5 h-5 text-surface-400 flex-shrink-0" />
+                          {(() => { const Icon = typeIcons[type.charAt(0).toUpperCase() + type.slice(1)]; return Icon ? <Icon className="w-5 h-5 text-surface-400 flex-shrink-0" /> : null; })()}
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm truncate">{entity.name}</p>
                             {entity.aliases.length > 0 && (

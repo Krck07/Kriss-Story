@@ -17,6 +17,11 @@ services:
       - storywriter_data:/root/.storywriter
     environment:
       - PYTHONUNBUFFERED=1
+      - HOST=0.0.0.0
+      - STORYWRITER_LLM__DEFAULT_BACKEND=ollama
+      - STORYWRITER_LLM__BACKENDS__OLLAMA__BASE_URL=http://ollama:11434
+      - STORYWRITER_IMAGE__DEFAULT_PROVIDER=comfyui
+      - STORYWRITER_IMAGE__PROVIDERS__COMFYUI__BASE_URL=http://comfyui:8188
     depends_on:
       - ollama
     restart: unless-stopped

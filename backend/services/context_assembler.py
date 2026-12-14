@@ -4,10 +4,12 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from backend.config import get_settings
+from backend.models.chat import ChatMessage
 from backend.models.story import (
-    ChatMessage, EntityType, LLMResponse, ProseStyle, DialogueStyle,
-    Pacing, Scene, SystemPromptConfig, WorldEntity
+    EntityType, LLMResponse, ProseStyle, DialogueStyle,
+    Pacing, Scene, WorldEntity
 )
+from backend.models.wizard import SystemPromptConfig
 from backend.services.llm_service import get_llm_service
 from backend.services.state_service import get_state_service
 

@@ -65,7 +65,8 @@ chromadb/
 *.bin
 *.safetensors
 *.gguf
-models/
+*.onnx
+model-weights/
 
 # Images
 *.png
@@ -73,6 +74,7 @@ models/
 *.jpeg
 *.webp
 !resources/
+!web/public/
 
 # Temporary
 tmp/

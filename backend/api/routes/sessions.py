@@ -89,7 +89,7 @@ async def start_session(story_id: UUID, request: StartSessionRequest):
         session_id=session_id,
         turn_number=0,
         player_input="[BEGIN STORY]",
-        llm_response=llm_response.model_dump(),
+        llm_response=llm_response.model_dump(mode="json"),
         scene=scene,
     )
 
@@ -108,6 +108,11 @@ async def play_turn(story_id: UUID, request: TurnRequest):
     context_assembler = get_context_assembler()
     llm_service = get_llm_service()
     image_service = get_image_service()
+
+    # Verify session belongs to story
+    session = state_service.sqlite.get_session(request.session_id, str(story_id))
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found for this story")
 
     # Load current scene
     # TODO: Get from session
@@ -143,21 +148,20 @@ async def play_turn(story_id: UUID, request: TurnRequest):
         except Exception as e:
             logger.error(f"Image generation failed: {e}")
 
+    # Save turn to database (atomically allocates turn number)
+    _, turn_number = state_service.sqlite.save_turn(
+        request.session_id,
+        request.player_input, llm_response.model_dump(mode="json"), images_generated
+    )
+
     # Store turn in memory
-    turn_number = len(state_service.sqlite.get_turns(request.session_id)) + 1
     state_service.store_turn_memory(
         story_id=str(story_id),
         session_id=request.session_id,
         turn_number=turn_number,
         player_input=request.player_input,
-        llm_response=llm_response.model_dump(),
+        llm_response=llm_response.model_dump(mode="json"),
         scene=scene,
-    )
-
-    # Save turn to database
-    state_service.sqlite.save_turn(
-        request.session_id, turn_number,
-        request.player_input, llm_response.model_dump(), images_generated
     )
 
     return TurnResponse(
@@ -172,6 +176,12 @@ async def play_turn(story_id: UUID, request: TurnRequest):
 async def get_session_history(story_id: UUID, session_id: str, limit: int = 50):
     """Get turn history for a session."""
     state_service = get_state_service()
+    
+    # Verify session belongs to story
+    session = state_service.sqlite.get_session(session_id, str(story_id))
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found for this story")
+    
     turns = state_service.sqlite.get_turns(session_id, limit)
     return {"turns": turns}
 
@@ -180,6 +190,11 @@ async def get_session_history(story_id: UUID, session_id: str, limit: int = 50):
 async def execute_command(story_id: UUID, session_id: str, request: CommandRequest):
     """Execute a special command."""
     state_service = get_state_service()
+    
+    # Verify session belongs to story
+    session = state_service.sqlite.get_session(session_id, str(story_id))
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found for this story")
 
     if request.command == "look":
         target = request.args.get("target", "")
